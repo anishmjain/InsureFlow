@@ -73,6 +73,7 @@ sequenceDiagram
 | Unknown frequency, broken JSON, malformed id | 400 |
 | Unknown id | 404 |
 | Issue twice, or two issues at the same moment | 409 |
+| Issue a quote that has no inception date | 409 |
 
 Before `ApiExceptionHandler` existed, an unknown id, a repeat issue, a bad currency and bad dates all returned 500.
 

@@ -226,3 +226,59 @@ message. Skipping lets later messages overtake the failed one.
 
 **Cost accepted:** up to 2 seconds of delay, duplicates after a crash, and a message
 that can never be sent blocks the ones behind it.
+
+---
+
+## Decision #15 - Billing identifies a policy by its number
+
+**Chosen:** `invoice.policy_number` is unique. Billing never stores the policy's id.
+
+**Rejected:** a unique `policy_id`, as first planned. The event does not carry the
+id, so it would have to be added to the contract and to messages already sent.
+
+**Why:** the number is already in every event, is unique, and is what a customer or
+a support agent would quote.
+
+**Cost accepted:** a policy number can never be changed once it is issued.
+
+---
+
+## Decision #16 - Round instalments down, put the remainder on the first
+
+**Chosen:** 10,000.00 over 12 months is 833.37, then eleven payments of 833.33.
+
+**Rejected:** rounding `HALF_UP`, as first planned; putting the remainder on the last.
+
+**Why:** rounding up can bill too much, so the odd instalment would have to be
+smaller. Rounding down always leaves a remainder of zero or more. Collecting it
+first means it is not lost if the policy lapses early.
+
+---
+
+## Decision #17 - A policy cannot be issued without an inception date
+
+**Chosen:** `issue()` refuses with a 409. A quote may still leave the date out.
+
+**Rejected:** letting billing deal with a missing date.
+
+**Why:** billing counts due dates from it. Billing could only fail on the event,
+long after the client was told the policy was issued.
+
+**Cost accepted:** a quote cannot be edited, so the client has to create a new one
+with a date.
+
+---
+
+## Decision #18 - Retry a failed message until it works
+
+**Chosen:** billing retries every 5 seconds without giving up.
+
+**Rejected:** the Spring Kafka default, which skips a message after 10 quick tries;
+a dead-letter topic.
+
+**Why:** a skipped `PolicyIssued` is a customer who is never billed, and nobody is
+told. A blocked partition is loud and loses nothing. A dead-letter topic is the
+better answer in production, but it needs someone watching it.
+
+**Cost accepted:** one message that can never succeed holds up the others in its
+partition until it is dealt with by hand.

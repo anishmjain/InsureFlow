@@ -115,7 +115,7 @@ flowchart TD
 
 Two guarantees, deliberately overlapping:
 1. `processed_event.event_id` as primary key — catches a replayed *event*.
-2. A unique constraint on `invoice.policy_id` — catches a second invoice arriving by any other route, including a bug.
+2. A unique constraint on `invoice.policy_number` — catches a second invoice arriving by any other route, including a bug.
 
 Belt and braces. The database is the last line and the only one that cannot be bypassed.
 
@@ -176,8 +176,7 @@ erDiagram
 
     INVOICE {
         uuid invoice_id PK
-        uuid policy_id UK
-        varchar policy_number
+        varchar policy_number UK
         numeric total_amount
         char currency
         varchar status
@@ -270,7 +269,7 @@ Invoice status is derived from its instalments, never set directly: `OPEN` → `
 
 An annual premium of 12,000.00 split monthly is 1,000.00 twelve times. 10,000.00 split monthly is 833.333... — and the remainder has to go somewhere.
 
-Rule: divide with scale 2 `HALF_UP`, then put the remainder on the **first** instalment. The sum of the instalments must equal the invoice total, exactly, always. That invariant gets a unit test, and that test is the cheapest credibility in the repo.
+Rule: divide with scale 2, rounding **down**, then put the remainder on the **first** instalment. The sum of the instalments must equal the invoice total, exactly, always. That invariant gets a unit test, and that test is the cheapest credibility in the repo.
 
 ## 8. The break-test list
 

@@ -3,11 +3,12 @@
 Event-driven insurance policy issuance and instalment billing, built with
 Spring Boot 4 and Apache Kafka.
 
-> **Status: Phase 2 of 6 - policy API and outbox.**
-> `policy-service` can create a quote, issue it as a policy and return it by id.
-> Try it in Swagger at http://localhost:8081/swagger-ui.html. Issuing a policy also
-> publishes a `PolicyIssued` event to Kafka through a transactional outbox.
-> `billing-service` only exposes a health endpoint: it does not consume events yet. This README describes
+> **Status: Phase 3 of 6 - policy to invoice, end to end.**
+> `policy-service` creates a quote and issues it as a policy. Try it in Swagger at
+> http://localhost:8081/swagger-ui.html. Issuing publishes a `PolicyIssued` event
+> through a transactional outbox. `billing-service` consumes it and raises one
+> invoice, split into instalments, however many times the event arrives. There are
+> no payments, overdue handling or automated tests yet. This README describes
 > only what exists; it grows as phases land. See
 > `docs/100 - Architecture Decision Log.md` for why things are the way they are.
 
@@ -140,8 +141,8 @@ InsureFlow
 | 0 | Repo, compose, both services boot | **done** |
 | 1 | policy-service: quote, issue, read | **done** |
 | 2 | Transactional outbox and Kafka producer | **done** |
-| 3 | billing-service consumer, invoicing, idempotency | next |
-| 4 | Payments and the overdue sweep | |
+| 3 | billing-service consumer, invoicing, idempotency | **done** |
+| 4 | Payments and the overdue sweep | next |
 | 5 | Tests and CI | |
 | 6 | Full documentation | |
 
