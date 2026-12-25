@@ -114,6 +114,10 @@ public class Policy {
         if (status != PolicyStatus.QUOTED) {
             throw illegalTransition("issue");
         }
+        // Billing counts the due dates from this, so a policy without it could never be billed.
+        if (inceptionDate == null) {
+            throw new IllegalStateException("Cannot issue policy " + policyId + ": it has no inceptionDate");
+        }
         this.policyNumber = policyNumber;
         this.status = PolicyStatus.ISSUED;
     }
