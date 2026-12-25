@@ -182,3 +182,47 @@ missing `policy_number` does: only `issue()` sets one.
 that by making every request queue. A sequence needs neither.
 
 **Cost accepted:** gaps after a rollback or a refused issue, and no yearly restart.
+
+---
+
+## Decision #12 - Optimistic locking on `Policy`
+
+**Chosen:** a `@Version` column. The losing request gets a 409.
+
+**Rejected:** locking the row while it is read (`SELECT ... FOR UPDATE`).
+
+**Why:** two people issuing one policy at once is rare, so making every request
+wait is the wrong trade. Without either, both succeed and one policy sends two
+events to billing.
+
+**Cost accepted:** the loser has to fetch the policy again and retry.
+
+---
+
+## Decision #13 - The outbox stores the whole message
+
+**Chosen:** `outbox_event.payload` holds the exact JSON that goes to Kafka.
+
+**Rejected:** storing only the policy id and building the message when sending.
+
+**Why:** an event records what was true when it happened. If the policy changed
+before sending, a message built later would describe the wrong moment.
+
+**Cost accepted:** some values are stored twice, and sent rows need clearing out
+eventually.
+
+---
+
+## Decision #14 - Poll the outbox, send in order, mark after the confirmation
+
+**Chosen:** a scheduled job reads unsent rows every 2 seconds, sends them one at a
+time, waits for Kafka to confirm each, then marks it. It stops at the first failure.
+
+**Rejected:** reading the database log with Debezium; marking before sending;
+skipping a failed message and carrying on.
+
+**Why:** Debezium is another system to run for one table. Marking first can lose a
+message. Skipping lets later messages overtake the failed one.
+
+**Cost accepted:** up to 2 seconds of delay, duplicates after a crash, and a message
+that can never be sent blocks the ones behind it.

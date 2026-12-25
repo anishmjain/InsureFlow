@@ -23,7 +23,8 @@ sequenceDiagram
     R->>DB: SELECT nextval
     S->>P: issue("POL-2026-000001")
     Note over P: checks QUOTED, then sets number and status
-    Note over S,DB: commit: Hibernate writes the UPDATE
+    S->>DB: INSERT outbox_event (PolicyIssued)
+    Note over S,DB: commit: the policy UPDATE and the event are saved together
     S-->>Ctl: Policy
     Ctl-->>C: PolicyResponse as JSON
 ```
@@ -38,7 +39,9 @@ sequenceDiagram
 | `PolicyService` | Load, act, own the transaction | Repeat the entity's rules |
 | `Policy` | Protect its own state | Know about HTTP or SQL |
 | `PolicyRepository` | Talk to the database | Decide anything |
-| `V1`, `V2` SQL | Table, constraints, number sequence | Be edited after they have run |
+| `OutboxEvent` | One message waiting to be sent, written in the same transaction as the policy | Talk to Kafka |
+| `OutboxPublisher` | Send waiting messages to Kafka every 2 seconds, then mark them sent | Change policies |
+| `V1` to `V4` SQL | Tables, constraints, number sequence, version column | Be edited after they have run |
 
 ## Read the code in this order
 
@@ -69,7 +72,7 @@ sequenceDiagram
 | Currency `ZZZ`, expiry before inception | 400 with the reason |
 | Unknown frequency, broken JSON, malformed id | 400 |
 | Unknown id | 404 |
-| Issue twice | 409 |
+| Issue twice, or two issues at the same moment | 409 |
 
 Before `ApiExceptionHandler` existed, an unknown id, a repeat issue, a bad currency and bad dates all returned 500.
 

@@ -67,11 +67,11 @@
             <version>${springdoc.version}</version>
         </dependency>
 
-        <!--
-          Apache Kafka is NOT a dependency yet. It arrives in Phase 2, added by
-          the change that first needs it.
-          The starter to add then is spring-boot-starter-kafka.
-        -->
+        <!-- KafkaTemplate, used by the outbox job to send events -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
 
     </dependencies>
 

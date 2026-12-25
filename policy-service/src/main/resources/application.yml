@@ -27,6 +27,24 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      # The broker confirms only once every in-sync replica has the message.
+      acks: all
+      properties:
+        # Give up after 10 seconds, not the default 2 minutes. The outbox row stays
+        # unsent, so the next run tries again.
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+
+insureflow:
+  kafka:
+    policy-events-topic: ${POLICY_EVENTS_TOPIC:policy.events}
+  outbox:
+    poll-delay-ms: 2000
+
 server:
   port: ${POLICY_SERVICE_PORT:8081}
 
