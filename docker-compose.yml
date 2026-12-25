@@ -61,13 +61,20 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # The image writes to /tmp by default, which is lost when the container is
+      # recreated. This path is on the kafka-data volume below.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # The image reserves 1 GB by default. Half is plenty for one topic on a laptop.
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
       CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
     ports:
       - "${KAFKA_HOST_PORT:-29092}:29092"
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      # Checks the port only. The Kafka scripts start a whole JVM on every run,
+      # which is enough to starve the broker when memory is short.
+      test: ["CMD-SHELL", "nc -z localhost 9092"]
       interval: 10s
       timeout: 10s
       retries: 12
