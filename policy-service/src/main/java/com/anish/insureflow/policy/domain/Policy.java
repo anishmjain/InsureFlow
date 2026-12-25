@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -59,6 +60,11 @@ public class Policy {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** Optimistic lock: a save fails if someone else changed the row since it was read. Null until first saved. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     /**
      * For Hibernate only. Protected so application code cannot build an

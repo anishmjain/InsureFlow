@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -35,6 +36,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         // Libraries throw this type too, so keep the stack trace: a real bug could land here.
         log.warn("Returning 409", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** Two requests changed the same policy at once. This one lost, and nothing it did was saved. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail handleConcurrentChange(OptimisticLockingFailureException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "The policy was changed by another request. Fetch it again before retrying.");
     }
 
     /** The input can never be valid, whatever the policy's status. */
