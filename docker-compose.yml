@@ -1,0 +1,116 @@
+# InsureFlow local stack.
+#
+#   docker compose up -d                      infrastructure only (the dev default)
+#   docker compose --profile apps up --build  infrastructure + both services
+#
+# The default brings up Postgres and Kafka only, so the services can be run from
+# IntelliJ with the Run button and debugged with breakpoints. The "apps" profile
+# is the one-command path a reviewer uses from a clean clone.
+
+name: insureflow
+
+services:
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: insureflow-postgres
+    # Comes back automatically when Docker Desktop starts, so a reboot
+    # does not silently leave the stack down.
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-insureflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insureflow}
+      # The init script creates policy_db and billing_db inside this instance.
+      POSTGRES_DB: insureflow
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-insureflow} -d insureflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: insureflow-kafka
+    # Comes back automatically when Docker Desktop starts, so a reboot
+    # does not silently leave the stack down.
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:29092
+      # Two advertised listeners on purpose:
+      #   INTERNAL  other containers reach the broker as kafka:9092
+      #   HOST      a service started from IntelliJ reaches it as localhost:29092
+      # Getting this wrong is the single most common Kafka-in-Docker failure:
+      # the broker accepts the connection, then hands back an address the client
+      # cannot resolve, and the client hangs rather than erroring.
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Single broker, so nothing can be replicated more than once.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+    ports:
+      - "${KAFKA_HOST_PORT:-29092}:29092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  policy-service:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: policy-service/Dockerfile
+    container_name: insureflow-policy-service
+    environment:
+      POLICY_DB_URL: jdbc:postgresql://postgres:5432/policy_db
+      POSTGRES_USER: ${POSTGRES_USER:-insureflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insureflow}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "${POLICY_SERVICE_PORT:-8081}:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  billing-service:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: billing-service/Dockerfile
+    container_name: insureflow-billing-service
+    environment:
+      BILLING_DB_URL: jdbc:postgresql://postgres:5432/billing_db
+      POSTGRES_USER: ${POSTGRES_USER:-insureflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insureflow}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "${BILLING_SERVICE_PORT:-8082}:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  kafka-data:

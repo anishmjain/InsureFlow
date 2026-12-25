@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="billing-service" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.anish.insureflow.billing.BillingServiceApplication" />
+    <module name="billing-service" />
+    <option name="VM_PARAMETERS" value="" />
+    <option name="PROGRAM_PARAMETERS" value="" />
+    <envs>
+      <env name="BILLING_DB_URL" value="jdbc:postgresql://localhost:5432/billing_db" />
+      <env name="POSTGRES_USER" value="insureflow" />
+      <env name="POSTGRES_PASSWORD" value="insureflow" />
+      <env name="KAFKA_BOOTSTRAP_SERVERS" value="localhost:29092" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

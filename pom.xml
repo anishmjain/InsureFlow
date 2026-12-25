@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.anish.insureflow</groupId>
+    <artifactId>insureflow-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>InsureFlow</name>
+    <description>Event-driven policy issuance and instalment billing</description>
+
+    <!--
+      Deliberately NOT using spring-boot-starter-parent as the Maven parent.
+
+      Reason: in a multi-module build the parent slot is better spent on our own
+      aggregator, and importing spring-boot-dependencies as a BOM keeps the Boot
+      version in a single property below. Changing Boot version is then a one-line
+      edit instead of a parent swap. The cost is that we declare the compiler
+      release and the spring-boot-maven-plugin ourselves, which is done below.
+
+      See docs/100 - Architecture Decision Log.md, decision #2.
+    -->
+
+    <modules>
+        <module>policy-service</module>
+        <module>billing-service</module>
+    </modules>
+
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- The only place the Spring Boot version is written. -->
+        <spring-boot.version>4.1.3</spring-boot.version>
+
+        <!-- Not managed by the Boot BOM. 3.2.0 is the release built on Boot 4.1;
+             3.2.1 and later are built on Boot 4.2. -->
+        <springdoc.version>3.2.0</springdoc.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Keeps method parameter names in the compiled classes. Spring needs them
+                     to match "/{policyId}" to the argument "UUID policyId".
+                     spring-boot-starter-parent sets this; we do not inherit it. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                    <executions>
+                        <execution>
+                            <id>repackage</id>
+                            <goals>
+                                <goal>repackage</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+</project>
