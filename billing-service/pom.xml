@@ -60,11 +60,11 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
 
-        <!--
-          Apache Kafka is NOT a dependency yet. It arrives in Phase 2, added by
-          the change that first needs it.
-          The starter to add then is spring-boot-starter-kafka.
-        -->
+        <!-- @KafkaListener, used to read PolicyIssued events -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
 
     </dependencies>
 
