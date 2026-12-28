@@ -1,25 +1,22 @@
 # InsureFlow
 
+[![CI](https://github.com/anishmjain/InsureFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/anishmjain/InsureFlow/actions/workflows/ci.yml)
+
 Event-driven insurance policy issuance and instalment billing, built with
 Spring Boot 4 and Apache Kafka.
 
-> **Status: Phase 3 of 6 - policy to invoice, end to end.**
-> `policy-service` creates a quote and issues it as a policy. Try it in Swagger at
-> http://localhost:8081/swagger-ui.html. Issuing publishes a `PolicyIssued` event
-> through a transactional outbox. `billing-service` consumes it and raises one
-> invoice, split into instalments, however many times the event arrives. There are
-> no payments, overdue handling or automated tests yet. This README describes
-> only what exists; it grows as phases land. See
-> `docs/100 - Architecture Decision Log.md` for why things are the way they are.
+> **Status:** policy to invoice works end to end, with automated tests.
+> Payments, overdue instalments and dunning are **not built yet**. This README
+> describes only what exists, and says so where something does not.
 
 ---
 
-## What it will do
+## What it does
 
-A policy is quoted, then issued. On issue, `policy-service` publishes a
-`PolicyIssued` event. `billing-service` consumes it, raises an invoice, and
-splits the premium into instalments. Instalments fall due, get paid, or go
-overdue and enter dunning.
+1. `policy-service` creates a quote and issues it as a policy.
+2. Issuing publishes a `PolicyIssued` event to Kafka.
+3. `billing-service` reads the event and raises one invoice, split into monthly,
+   quarterly or annual instalments that add up to the premium exactly.
 
 The two problems the project exists to solve:
 
@@ -29,6 +26,10 @@ The two problems the project exists to solve:
 2. **At-least-once delivery.** Kafka redelivers, so `billing-service` can see the
    same event twice and must not raise two invoices. Solved with an idempotent
    consumer keyed on event identity, backed by a database constraint.
+
+The reasoning behind each choice, and what was rejected, is in the
+[decision log](docs/100%20-%20Architecture%20Decision%20Log.md). The design is in
+[Architecture](docs/01%20-%20Architecture.md), which also covers the planned dunning flow.
 
 ---
 
@@ -47,7 +48,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-That starts Postgres (with `policy_db` and `billing_db` created) and a
+That starts Postgres (with `policy_db`, `billing_db` and `billing_test` created) and a
 single-node Kafka broker. Then run `policy-service` and `billing-service` from
 IntelliJ - both run configurations are committed in `.run/` and appear in the
 run dropdown as soon as the project is imported.
@@ -87,6 +88,15 @@ docker compose --profile apps up --build
 Builds both service images and starts the whole stack. Slower, and it is the
 path a reviewer takes rather than the one used while developing.
 
+### Try it
+
+Open Swagger at http://localhost:8081/swagger-ui.html, create a quote, then issue it
+with the `policyId` from the response. To see the invoice that billing raised:
+
+```bash
+docker exec insureflow-postgres psql -U insureflow -d billing_db -c "SELECT policy_number, sequence_no, due_date, amount FROM invoice JOIN instalment USING (invoice_id) ORDER BY 1, 2"
+```
+
 ### Stopping
 
 ```bash
@@ -96,17 +106,40 @@ docker compose down -v       # wipes Postgres and Kafka data
 
 ---
 
+## Tests
+
+```bash
+docker compose up -d
+mvn verify
+```
+
+| Test | What it proves |
+|---|---|
+| `PolicyTest` | A policy cannot be issued twice, or have a negative premium |
+| `InstalmentSplitterTest` | Instalments always add up to the premium, to the last paisa |
+| `RepeatedEventTest` | The same event delivered twice bills the customer once. Runs on real Postgres, in its own database, because two of the three guards are database constraints |
+
+On every push, [CI](.github/workflows/ci.yml) runs these. It also starts the whole
+system in Docker, issues a policy and waits for its invoice
+([smoke-test.sh](infra/smoke-test.sh)).
+
+> If your Postgres volume is older than the `billing_test` database, create it once:
+> `docker exec insureflow-postgres psql -U insureflow -d postgres -c "CREATE DATABASE billing_test"`
+
+---
+
 ## Layout
 
 ```
 InsureFlow
 ├── pom.xml                    parent: Boot version, BOM import, module list
 ├── docker-compose.yml         Postgres + Kafka; services behind the "apps" profile
+├── .github/workflows/         CI: tests, then the whole system in Docker
 ├── .run/                      committed IntelliJ run configurations
-├── infra/postgres/            init script that creates the two databases
+├── infra/                     database init script and the smoke test
 ├── docs/                      architecture, code walkthrough, decision log
 ├── policy-service/            owns the policy aggregate, publishes PolicyIssued
-└── billing-service/           consumes PolicyIssued, owns invoices and dunning
+└── billing-service/           consumes PolicyIssued, raises invoices and instalments
 ```
 
 ### Ports
@@ -130,7 +163,8 @@ InsureFlow
 | Persistence | Spring Data JPA, Hibernate, PostgreSQL 17 |
 | Migrations | Flyway |
 | Build | Maven, multi-module |
-| Containers | Docker Compose |
+| Tests | JUnit, AssertJ, Spring Boot Test |
+| Containers and CI | Docker Compose, GitHub Actions |
 
 ---
 
@@ -142,8 +176,8 @@ InsureFlow
 | 1 | policy-service: quote, issue, read | **done** |
 | 2 | Transactional outbox and Kafka producer | **done** |
 | 3 | billing-service consumer, invoicing, idempotency | **done** |
+| 5 | Tests and CI | **done** |
 | 4 | Payments and the overdue sweep | next |
-| 5 | Tests and CI | |
 | 6 | Full documentation | |
 
 ---
