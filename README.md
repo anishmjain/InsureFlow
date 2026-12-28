@@ -6,9 +6,9 @@ Event-driven insurance policy issuance and instalment billing, built with
 Spring Boot 4 and Apache Kafka.
 
 > **Status:** policy to invoice works end to end, with automated tests.
-> Unpaid instalments are marked overdue every night. Payments, reminders and lapse
-> are **not built yet**. This README describes only what exists, and says so where
-> something does not.
+> Instalments can be paid, and unpaid ones are marked overdue every night. Reminders,
+> lapse and part payments are **not built**. This README describes only what exists,
+> and says so where something does not.
 
 ---
 
@@ -20,6 +20,8 @@ Spring Boot 4 and Apache Kafka.
    quarterly or annual instalments that add up to the premium exactly.
 4. Every night at 1 a.m. India time, `billing-service` marks unpaid instalments past
    their due date as overdue. A missed night is caught by the next run.
+5. A payment settles one whole instalment. The invoice closes with the last one. A
+   retry with the same reference returns the first payment instead of paying twice.
 
 The two problems the project exists to solve:
 
@@ -100,6 +102,10 @@ with the `policyId` from the response. To see the invoice that billing raised:
 docker exec insureflow-postgres psql -U insureflow -d billing_db -c "SELECT policy_number, sequence_no, due_date, amount FROM invoice JOIN instalment USING (invoice_id) ORDER BY 1, 2"
 ```
 
+To pay the first instalment, use billing's Swagger at
+http://localhost:8082/swagger-ui.html with the policy number, the exact amount and any
+new `reference`. Send the same request twice to see that it is only paid once.
+
 ### Stopping
 
 ```bash
@@ -122,6 +128,7 @@ mvn verify
 | `InstalmentSplitterTest` | Instalments always add up to the premium, to the last paisa |
 | `RepeatedEventTest` | The same event delivered twice bills the customer once. Runs on real Postgres, in its own database, because two of the three guards are database constraints |
 | `OverdueServiceTest` | An instalment is overdue from the day after its due date, and a payment made while the sweep runs is not overwritten |
+| `PaymentServiceTest` | A payment sent twice is taken once, even at the same moment, and the invoice closes with the last payment |
 
 On every push, [CI](.github/workflows/ci.yml) runs these. It also starts the whole
 system in Docker, issues a policy and waits for its invoice
@@ -143,7 +150,7 @@ InsureFlow
 ├── infra/                     database init script and the smoke test
 ├── docs/                      architecture, code walkthrough, decision log
 ├── policy-service/            owns the policy aggregate, publishes PolicyIssued
-└── billing-service/           consumes PolicyIssued, raises invoices, marks late instalments
+└── billing-service/           consumes PolicyIssued, invoices, payments, late instalments
 ```
 
 ### Ports
@@ -181,8 +188,7 @@ InsureFlow
 | 2 | Transactional outbox and Kafka producer | **done** |
 | 3 | billing-service consumer, invoicing, idempotency | **done** |
 | 5 | Tests and CI | **done** |
-| 4 | Overdue sweep | **done** |
-| 4 | Recording payments | next |
+| 4 | Payments and the overdue sweep | **done** |
 | 6 | Full documentation | |
 
 ---

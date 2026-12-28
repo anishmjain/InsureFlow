@@ -81,6 +81,19 @@ public class Invoice {
         }
     }
 
+    /** Called after each payment. Stays open while any instalment is unpaid. */
+    public void closeIfFullyPaid() {
+        int unpaid = instalments.size();
+        for (Instalment instalment : instalments) {
+            if (instalment.getStatus() == InstalmentStatus.PAID) {
+                unpaid--;
+            }
+        }
+        if (unpaid == 0) {
+            status = InvoiceStatus.CLOSED;
+        }
+    }
+
     public UUID getInvoiceId() {
         return invoiceId;
     }

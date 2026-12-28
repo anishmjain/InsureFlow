@@ -172,7 +172,7 @@ Illegal transitions throw. `CANCELLED -> ISSUED` does not exist, and the code mu
 ```mermaid
 erDiagram
     INVOICE ||--|{ INSTALMENT : "splits into"
-    INSTALMENT ||--o{ PAYMENT : "receives"
+    INSTALMENT ||--o| PAYMENT : "receives"
 
     INVOICE {
         uuid invoice_id PK
@@ -195,7 +195,7 @@ erDiagram
         uuid payment_id PK
         uuid instalment_id FK
         numeric amount
-        varchar reference
+        varchar reference UK
         timestamptz paid_at
     }
     PROCESSED_EVENT {
@@ -263,7 +263,7 @@ Instalment-level rules for v1:
 
 In v1 the lapse decision is computed and exposed; it does **not** travel back to policy-service as an event. That round trip is the first item on the 40-hour list.
 
-Invoice status is derived from its instalments, never set directly: `OPEN` → `PARTIALLY_PAID` → `PAID`.
+Invoice status is derived from its instalments, never set directly: `OPEN` while any instalment is unpaid, `CLOSED` once all are paid.
 
 ## 7. Money arithmetic
 

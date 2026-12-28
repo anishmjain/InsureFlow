@@ -282,3 +282,33 @@ better answer in production, but it needs someone watching it.
 
 **Cost accepted:** one message that can never succeed holds up the others in its
 partition until it is dealt with by hand.
+
+---
+
+## Decision #19 - An invoice is OPEN or CLOSED, and an instalment is paid in full
+
+**Chosen:** `OPEN` while any instalment is unpaid, `CLOSED` once all are paid. A
+payment must match the instalment's amount exactly.
+
+**Rejected:** a `PARTIALLY_PAID` status; accepting part of an instalment.
+
+**Why:** the instalments already show how much is paid, so a third status only
+repeats it. Part payments need a running balance and rules for what is left over.
+
+**Cost accepted:** a customer who can pay only part of an instalment is refused.
+Allowing it later means dropping the one-payment-per-instalment constraint.
+
+---
+
+## Decision #20 - The client sends a reference with every payment
+
+**Chosen:** the same reference again returns the original payment with a 200. A new
+reference for a paid instalment gets a 409, and so does a used reference sent for a
+different instalment or amount.
+
+**Rejected:** spotting repeats by amount and time; answering a retry with an error.
+
+**Why:** two real payments can look identical. A retry usually means the first reply
+was lost, so an error would tell a customer who has paid that they have not.
+
+**Cost accepted:** it relies on the client keeping the reference when it retries.

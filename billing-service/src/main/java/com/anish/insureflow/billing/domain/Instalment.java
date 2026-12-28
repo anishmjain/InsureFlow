@@ -53,6 +53,15 @@ public class Instalment {
         this.amount = amount;
     }
 
+    /** An overdue instalment may still be paid. */
+    public void markPaid(Instant when) {
+        if (status == InstalmentStatus.PAID) {
+            throw new IllegalStateException("Instalment " + sequenceNo + " is already paid");
+        }
+        status = InstalmentStatus.PAID;
+        paidAt = when;
+    }
+
     public UUID getInstalmentId() {
         return instalmentId;
     }
