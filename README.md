@@ -6,8 +6,9 @@ Event-driven insurance policy issuance and instalment billing, built with
 Spring Boot 4 and Apache Kafka.
 
 > **Status:** policy to invoice works end to end, with automated tests.
-> Payments, overdue instalments and dunning are **not built yet**. This README
-> describes only what exists, and says so where something does not.
+> Unpaid instalments are marked overdue every night. Payments, reminders and lapse
+> are **not built yet**. This README describes only what exists, and says so where
+> something does not.
 
 ---
 
@@ -17,6 +18,8 @@ Spring Boot 4 and Apache Kafka.
 2. Issuing publishes a `PolicyIssued` event to Kafka.
 3. `billing-service` reads the event and raises one invoice, split into monthly,
    quarterly or annual instalments that add up to the premium exactly.
+4. Every night at 1 a.m. India time, `billing-service` marks unpaid instalments past
+   their due date as overdue. A missed night is caught by the next run.
 
 The two problems the project exists to solve:
 
@@ -118,6 +121,7 @@ mvn verify
 | `PolicyTest` | A policy cannot be issued twice, or have a negative premium |
 | `InstalmentSplitterTest` | Instalments always add up to the premium, to the last paisa |
 | `RepeatedEventTest` | The same event delivered twice bills the customer once. Runs on real Postgres, in its own database, because two of the three guards are database constraints |
+| `OverdueServiceTest` | An instalment is overdue from the day after its due date, and a payment made while the sweep runs is not overwritten |
 
 On every push, [CI](.github/workflows/ci.yml) runs these. It also starts the whole
 system in Docker, issues a policy and waits for its invoice
@@ -139,7 +143,7 @@ InsureFlow
 ├── infra/                     database init script and the smoke test
 ├── docs/                      architecture, code walkthrough, decision log
 ├── policy-service/            owns the policy aggregate, publishes PolicyIssued
-└── billing-service/           consumes PolicyIssued, raises invoices and instalments
+└── billing-service/           consumes PolicyIssued, raises invoices, marks late instalments
 ```
 
 ### Ports
@@ -177,7 +181,8 @@ InsureFlow
 | 2 | Transactional outbox and Kafka producer | **done** |
 | 3 | billing-service consumer, invoicing, idempotency | **done** |
 | 5 | Tests and CI | **done** |
-| 4 | Payments and the overdue sweep | next |
+| 4 | Overdue sweep | **done** |
+| 4 | Recording payments | next |
 | 6 | Full documentation | |
 
 ---
