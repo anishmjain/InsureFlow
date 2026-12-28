@@ -5,3 +5,6 @@
 
 CREATE DATABASE policy_db;
 CREATE DATABASE billing_db;
+
+-- Used only by the automated tests, so they never touch real invoices.
+CREATE DATABASE billing_test;
